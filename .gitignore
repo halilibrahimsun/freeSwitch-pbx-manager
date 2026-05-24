@@ -1,0 +1,33 @@
+# Build results
+bin/
+obj/
+TestResults/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider / ReSharper
+.idea/
+_ReSharper*/
+*.DotSettings.user
+
+# ASP.NET / logs
+logs/
+*.log
+
+# Local environment
+.env
+.env.*
+appsettings.Local.json
+
+# Docker / runtime volumes
+recordings/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

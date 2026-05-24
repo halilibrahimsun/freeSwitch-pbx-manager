@@ -1,0 +1,71 @@
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: pbx-mssql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Your_strong_password123"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+
+  redis:
+    image: redis:7-alpine
+    container_name: pbx-redis
+    ports:
+      - "6379:6379"
+
+  freeswitch:
+    image: safarov/freeswitch:latest
+    container_name: pbx-freeswitch
+    ports:
+      - "5060:5060/udp"
+      - "5060:5060/tcp"
+      - "5080:5080/udp"
+      - "8021:8021/tcp"
+      - "16384-16484:16384-16484/udp"
+    volumes:
+      - ./docker/freeswitch/autoload_configs/event_socket.conf.xml:/etc/freeswitch/autoload_configs/event_socket.conf.xml:ro
+      - ./docker/freeswitch/directory/default:/etc/freeswitch/directory/default:ro
+      - recordings:/recordings
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/src/PbxManager.Api/Dockerfile
+    container_name: pbx-api
+    depends_on:
+      - mssql
+      - freeswitch
+      - redis
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=PbxManager;User Id=sa;Password=Your_strong_password123;TrustServerCertificate=True;MultipleActiveResultSets=True"
+      FreeSwitch__Host: "freeswitch"
+      FreeSwitch__Password: "ClueCon"
+      Jwt__Secret: "LOCAL_DEV_CHANGE_ME_32_CHARS_MINIMUM_SECRET"
+    ports:
+      - "5000:8080"
+    volumes:
+      - logs:/logs
+      - recordings:/recordings
+
+  webui:
+    build:
+      context: .
+      dockerfile: frontend/src/PbxManager.WebUI/Dockerfile
+    container_name: pbx-webui
+    depends_on:
+      - api
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      Api__BaseUrl: "http://localhost:5000"
+    ports:
+      - "5001:8080"
+
+volumes:
+  mssql-data:
+  logs:
+  recordings:

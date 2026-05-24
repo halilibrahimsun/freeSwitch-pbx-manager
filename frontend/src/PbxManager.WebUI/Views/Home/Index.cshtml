@@ -1,0 +1,171 @@
+@{
+    ViewData["Title"] = "Agent Console";
+    var apiBaseUrl = Context.RequestServices.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()["Api:BaseUrl"] ?? "http://localhost:5000";
+}
+
+<section id="loginPanel" class="login-panel">
+    <div>
+        <span class="eyebrow">Agent Console</span>
+        <h1>Arama yap, gelen aramayi cevapla.</h1>
+        <p>Bu ekran operatorlerin kullanacagi sade cagri konsoludur. Dahilini sec, numarayi tusla, ara, cevapla, kapat veya transfer et.</p>
+    </div>
+    <form id="loginForm" class="login-form">
+        <label>
+            Kullanici
+            <input id="username" class="form-control" value="admin" autocomplete="username" />
+        </label>
+        <label>
+            Sifre
+            <input id="password" class="form-control" type="password" value="ChangeMe123!" autocomplete="current-password" />
+        </label>
+        <button class="btn btn-primary w-100" type="submit">Konsola Gir</button>
+        <small id="loginMessage"></small>
+    </form>
+</section>
+
+<section id="dashboard" class="agent-console d-none">
+    <div class="agent-header">
+        <div>
+            <span class="eyebrow">FreeSWITCH Operator Panel</span>
+            <h1>Cagri Konsolu</h1>
+            <p>Softphone gibi kullanilacak ilk MVP ekran. Ses icin dahili tarafinda SIP istemcisi veya WebRTC modulu gerekir.</p>
+        </div>
+        <div class="agent-profile">
+            <label>
+                Benim Dahilim
+                <select id="agentExtension" class="form-select">
+                    <option value="1000">1000 - Operator</option>
+                    <option value="1001">1001 - Destek</option>
+                </select>
+            </label>
+            <button class="btn btn-outline-primary" type="button" onclick="loadAll()">Yenile</button>
+        </div>
+    </div>
+
+    <div class="phone-layout">
+        <section class="softphone">
+            <div class="call-screen">
+                <span id="phoneState" class="phone-state idle">Hazir</span>
+                <input id="dialNumber" class="dial-display" inputmode="tel" placeholder="Numara veya dahili gir" />
+                <small id="currentCallText">Aktif cagri yok</small>
+            </div>
+
+            <div class="dialpad" aria-label="Dial pad">
+                <button type="button" data-key="1">1</button>
+                <button type="button" data-key="2">2<span>ABC</span></button>
+                <button type="button" data-key="3">3<span>DEF</span></button>
+                <button type="button" data-key="4">4<span>GHI</span></button>
+                <button type="button" data-key="5">5<span>JKL</span></button>
+                <button type="button" data-key="6">6<span>MNO</span></button>
+                <button type="button" data-key="7">7<span>PQRS</span></button>
+                <button type="button" data-key="8">8<span>TUV</span></button>
+                <button type="button" data-key="9">9<span>WXYZ</span></button>
+                <button type="button" data-key="*">*</button>
+                <button type="button" data-key="0">0<span>+</span></button>
+                <button type="button" data-key="#">#</button>
+            </div>
+
+            <div class="call-actions">
+                <button id="callButton" class="call-button answer" type="button">Ara</button>
+                <button id="hangupButton" class="call-button hangup" type="button">Kapat</button>
+            </div>
+
+            <div class="transfer-row">
+                <input id="transferTarget" class="form-control" placeholder="Transfer hedefi" />
+                <button id="transferButton" class="btn btn-dark" type="button">Transfer</button>
+            </div>
+        </section>
+
+        <section class="queue-panel">
+            <div class="panel-title">
+                <div>
+                    <h2>Gelen Aramalar</h2>
+                    <p>Bu dahiliye veya kuyruga dusen cagriyi buradan cevapla.</p>
+                </div>
+                <span id="incomingCount" class="counter">0</span>
+            </div>
+            <div id="incomingCalls" class="call-list"></div>
+        </section>
+    </div>
+
+    <div class="metric-grid">
+        <article class="metric-card accent-blue">
+            <span>Aktif Cagri</span>
+            <strong id="activeCalls">0</strong>
+            <small>Canli ESL olaylari</small>
+        </article>
+        <article class="metric-card accent-green">
+            <span>Gunluk Cagri</span>
+            <strong id="dailyCalls">0</strong>
+            <small>Bugunku trafik</small>
+        </article>
+        <article class="metric-card accent-violet">
+            <span>Basarili</span>
+            <strong id="successfulCalls">0</strong>
+            <small>Tamamlanan cagri</small>
+        </article>
+        <article class="metric-card accent-amber">
+            <span>Aktif Queue</span>
+            <strong id="activeQueues">0</strong>
+            <small>Kuyruk sayisi</small>
+        </article>
+    </div>
+
+    <div class="workspace-grid">
+        <section id="calls" class="panel panel-wide">
+            <div class="panel-title">
+                <div>
+                    <h2>Aktif Cagrilar</h2>
+                    <p>Gelen, giden ve cevaplanan cagrilar.</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                    <tr>
+                        <th>UUID</th>
+                        <th>Arayan</th>
+                        <th>Aranan</th>
+                        <th>Baslangic</th>
+                        <th>Durum</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody id="activeCallRows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="extensions" class="panel">
+            <div class="panel-title">
+                <div>
+                    <h2>Dahili Rehberi</h2>
+                    <p>Aranabilir dahili listesi.</p>
+                </div>
+            </div>
+            <form id="extensionForm" class="stack-form">
+                <input id="extensionNumber" class="form-control" placeholder="1002" />
+                <input id="displayName" class="form-control" placeholder="Satis Operatoru" />
+                <input id="sipPassword" class="form-control" placeholder="SIP sifresi" value="123456" />
+                <button class="btn btn-dark" type="submit">Dahili Ekle</button>
+            </form>
+            <div id="extensionList" class="mini-list"></div>
+        </section>
+
+        <section id="cdr" class="panel">
+            <div class="panel-title">
+                <div>
+                    <h2>Son Cagri Kayitlari</h2>
+                    <p>CDR gecmisi.</p>
+                </div>
+            </div>
+            <div id="cdrList" class="mini-list"></div>
+        </section>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        window.pbxApiBaseUrl = "@apiBaseUrl";
+    </script>
+}
